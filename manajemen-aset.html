@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Manajemen Aset MAS</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.6/JsBarcode.all.min.js"></script>
+<style>
+:root{--navy:#14213d;--yel:#fcbf1e;--bg:#fff;--soft:#f3f5fa;--tx:#14213d;--mut:#5b6580;--bd:#dde2ee;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1830;--soft:#17223f;--tx:#eef1f8;--mut:#a5afc6;--bd:#2a3a60;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;font-family:Barlow,system-ui,sans-serif;background:var(--soft);color:var(--tx)}
+header{background:var(--navy);color:#fff;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 16px;border-bottom:4px solid var(--yel)}
+header b{font-size:20px;margin-right:auto}header b span{color:var(--yel)}
+nav button,.btn{border:0;border-radius:6px;padding:8px 12px;font:600 14px Barlow,sans-serif;cursor:pointer}
+nav button{background:transparent;color:#fff}nav button.on{background:var(--yel);color:var(--navy)}
+.btn{background:var(--navy);color:#fff}.btn.y{background:var(--yel);color:#14213d}.btn.l{background:var(--bd);color:var(--tx)}
+main{padding:16px;max-width:1200px;margin:auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:14px}
+.box{background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:14px}
+.box h3{margin:0 0 8px;font-size:15px;color:var(--mut)}.big{font-size:30px;font-weight:700}
+.bar{display:flex;align-items:center;gap:8px;margin:5px 0;font-size:14px}.bar i{height:12px;background:var(--yel);border-radius:3px;display:block}
+.tw{overflow-x:auto}table{width:100%;border-collapse:collapse;background:var(--bg);font-size:14px}
+th{background:var(--navy);color:#fff;text-align:left}th,td{padding:8px;border-bottom:1px solid var(--bd);white-space:nowrap}
+tr.c{cursor:pointer}tr.c:hover td{background:var(--soft)}
+.tag{padding:2px 8px;border-radius:10px;font-size:12px;font-weight:600;background:var(--bd)}.red{background:#e63946;color:#fff}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center}
+input,select,textarea{font:15px Barlow,sans-serif;padding:8px;border:1px solid var(--bd);border-radius:6px;background:var(--bg);color:var(--tx);width:100%}
+.tools input{width:auto;flex:1;min-width:160px}
+#login{max-width:340px;margin:60px auto}
+#mod{position:fixed;inset:0;background:#0009;display:none;align-items:flex-start;justify-content:center;padding:20px;overflow:auto}
+#mod .box{max-width:620px;width:100%}.f{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}
+label{font-size:13px;color:var(--mut)}dl{display:grid;grid-template-columns:140px 1fr;gap:4px;font-size:14px}dt{color:var(--mut)}
+</style></head><body>
+<header><b>Aset<span>MAS</span></b><nav id="nav"></nav></header>
+<main id="app"></main>
+<div id="mod"><div class="box" id="mb"></div></div>
+<script>
+const PIC={'Fabrikasi':'Wiji','Batching Plant':'Gunawan','Gudang':'Anto','Elektrikal':'Wahyu','Bengkel':'Agus','IT dan Jaringan':'Edi','HRD':'Syaiful','GA':'Febri','Ayakan Pasir':'Wiji','Quality Control':'Ujer'};
+const PLANTS=['MAS Lumpang','MAS Batang','MKI','Kebun Ciamis'],ST=['Baik','Repair','Rusak','Afkir'];
+const USERS=[{n:'Admin Sistem',r:'admin',pin:'1111'},{n:'Top Manajemen',r:'top',pin:'2222'},{n:'Wiji',r:'dept',pin:'3333',d:['Fabrikasi','Ayakan Pasir']},{n:'Edi (IT)',r:'dept',pin:'4444',d:['IT dan Jaringan']}];
+let U,page='dash',seq=3,assets=[
+{no:'TL-001-2025',nama:'Travo Las',merk:'Lakoni',dept:'Fabrikasi',plant:'MAS Lumpang',status:'Baik',user:'Joko',tipe:'Besar',gar:'2026-06-30',nom:15000000,lok:'Workshop',spare:'Kabel, Stang las',hist:[]},
+{no:'LP-002-2024',nama:'Laptop',merk:'Lenovo',dept:'IT dan Jaringan',plant:'MAS Lumpang',status:'Repair',user:'',tipe:'Kecil',gar:'',nom:9000000,lok:'Ruang IT',spare:'SSD, RAM',hist:[]},
+{no:'GS-003-2023',nama:'Gerinda',merk:'Bosch',dept:'Fabrikasi',plant:'MAS Batang',status:'Rusak',user:'Tono',tipe:'Kecil',gar:'',nom:1200000,lok:'Gudang',spare:'Mata gerinda',hist:[]}],
+mts=[{id:1,no:'LP-002-2024',pel:'IT',ket:'Layar mati',st:'Diproses',tgl:'2026-12-05',by:'IT dan Jaringan',tindakan:''}],logs=[];
+const $=id=>document.getElementById(id),rp=n=>'Rp '+(+n||0).toLocaleString('id-ID'),priv=()=>U&&U.r!='dept';
+const today=()=>new Date().toISOString().slice(0,10);
+const mine=()=>priv()?assets:assets.filter(a=>U.d.includes(a.dept));
+function log(t,dept){logs.unshift({t,dept:dept||'-',by:U.n,w:new Date().toLocaleString('id-ID')})}
+function login(){const u=USERS[$('lu').value];if($('lp').value!==u.pin)return alert('PIN salah. Coba lagi.');U=u;log('Login');go('dash')}
+function go(p){page=p;const m=[['dash','Dashboard'],['aset','Daftar Aset'],['mt','Maintenance'],['akt','Aktivitas']];
+$('nav').innerHTML=m.map(([k,v])=>`<button class="${k==p?'on':''}" onclick="go('${k}')">${v}</button>`).join('')+`<button onclick="U=null;start()">Keluar</button>`;
+({dash,aset:asetPg,mt:mtPg,akt:aktPg})[p]()}
+function bars(o){const mx=Math.max(1,...Object.values(o));return Object.entries(o).map(([k,v])=>`<div class="bar"><span style="width:110px">${k}</span><i style="width:${v/mx*60}%"></i>${typeof v=='number'&&v>999?rp(v):v}</div>`).join('')}
+function cnt(arr,f){const o={};arr.forEach(a=>o[f(a)]=(o[f(a)]||0)+(f.v?f.v(a):1));return o}
+function dash(){const A=mine(),M=mts.filter(m=>priv()||A.some(a=>a.no==m.no)||U.d.includes(m.by));
+let h=`<h2>Halo, ${U.n}</h2><div class="grid">
+<div class="box"><h3>Total aset</h3><div class="big">${A.length}</div></div>
+<div class="box"><h3>Maintenance terbuka</h3><div class="big">${M.filter(m=>m.st!='Selesai').length}</div></div>
+<div class="box"><h3>Masih bergaransi</h3><div class="big">${A.filter(a=>a.gar>=today()).length}</div></div>
+<div class="box"><h3>Stok / no user</h3><div class="big">${A.filter(a=>!a.user).length}</div></div></div><div class="grid">
+<div class="box"><h3>Status aset</h3>${bars(cnt(A,a=>a.status))}</div>
+<div class="box"><h3>Maintenance per status</h3>${bars(cnt(M,m=>m.st))}</div>
+<div class="box"><h3>Aset besar vs kecil</h3>${bars(cnt(A,a=>a.tipe))}</div>
+<div class="box"><h3>Aset per nama barang</h3>${bars(cnt(A,a=>a.nama))}</div>`;
+if(priv()){const s=(f)=>{const o={};A.forEach(a=>o[f(a)]=(o[f(a)]||0)+a.nom);return o};
+h+=`<div class="box"><h3>Nominal per plant</h3>${bars(s(a=>a.plant))}</div><div class="box"><h3>Nominal per departemen</h3>${bars(s(a=>a.dept))}</div>`}
+$('app').innerHTML=h+'</div>'}
+function asetPg(){$('app').innerHTML=`<div class="tools"><input id="q" placeholder="Cari nama, no. aset, lokasi" oninput="rows()">
+<select id="ft" onchange="rows()" style="width:auto"><option value="">Semua jenis</option><option>Besar</option><option>Kecil</option></select>
+<label><input type="checkbox" id="fg" onchange="rows()" style="width:auto"> Bergaransi</label>
+<button class="btn y" onclick="assetForm()">+ Tambah Aset</button></div><div class="tw"><table><thead><tr><th>No. Aset</th><th>Nama</th><th>Departemen</th><th>Plant</th><th>Status</th><th>User</th>${priv()?'<th>Nominal</th>':''}</tr></thead><tbody id="tb"></tbody></table></div>`;rows()}
+function rows(){const q=$('q').value.toLowerCase(),t=$('ft').value,g=$('fg').checked;
+const L=mine().filter(a=>(a.no+a.nama+a.lok).toLowerCase().includes(q)&&(!t||a.tipe==t)&&(!g||a.gar>=today()));
+$('tb').innerHTML=L.map(a=>`<tr class="c" onclick="detail('${a.no}')"><td>${a.no}${a.pend?' <span class="tag red">'+a.pend+'</span>':''}</td><td>${a.nama}</td><td>${a.dept}</td><td>${a.plant}</td><td><span class="tag">${a.status}</span></td><td>${a.user||'<i>Stok</i>'}</td>${priv()?'<td>'+rp(a.nom)+'</td>':''}</tr>`).join('')||'<tr><td colspan="7">Belum ada aset. Klik “+ Tambah Aset” untuk mulai.</td></tr>'}
+const opt=(a,v)=>a.map(x=>`<option${x==v?' selected':''}>${x}</option>`).join('');
+function assetForm(no){const a=assets.find(x=>x.no==no)||{};tmpFoto=a.foto||'',D=priv()?Object.keys(PIC):U.d,names=[...new Set(assets.map(x=>x.nama))];
+show(`<h2>${no?'Edit aset '+no:'Tambah aset'}</h2><div class="f">
+<div><label>Nama aset</label><input id="a_nama" list="nl" value="${a.nama||''}"><datalist id="nl">${names.map(n=>`<option>${n}</option>`).join('')}</datalist></div>
+<div><label>Merk</label><input id="a_merk" value="${a.merk||''}"></div>
+<div><label>Departemen</label><select id="a_dept">${opt(D,a.dept)}</select></div>
+<div><label>Plant</label><select id="a_plant" ${no?'disabled':''}>${opt(PLANTS,a.plant)}</select></div>
+<div><label>Tanggal beli</label><input type="date" id="a_tgl" value="${today()}"></div>
+<div><label>Garansi sampai (kosong = tidak ada)</label><input type="date" id="a_gar" value="${a.gar||''}"></div>
+<div><label>Status</label><select id="a_status">${opt(ST,a.status)}</select></div>
+<div><label>Jenis</label><select id="a_tipe">${opt(['Besar','Kecil'],a.tipe)}</select></div>
+<div><label>User (kosong = stok)</label><input id="a_user" value="${a.user||''}"></div>
+<div><label>Lokasi</label><input id="a_lok" value="${a.lok||''}" ${no?'disabled':''}></div>
+${priv()?`<div><label>Nominal</label><input type="number" id="a_nom" value="${a.nom||''}"></div>`:''}
+<div><label>Sparepart / komponen</label><input id="a_spare" value="${a.spare||''}"></div>
+<div><label>Foto aset</label><input type="file" accept="image/*" capture="environment" onchange="readFoto(this)"><img id="fprev" src="${a.foto||''}" alt="" style="max-width:100%;max-height:140px;margin-top:6px;${a.foto?'':'display:none'}"></div></div><p>
+<button class="btn y" onclick="save('${no||''}')">Simpan aset</button> <button class="btn l" onclick="hide()">Batal</button></p>`)}
+function save(no){const v=k=>$('a_'+k)?$('a_'+k).value.trim():'';if(!v('nama'))return alert('Isi nama aset dulu.');
+const d={nama:v('nama'),merk:v('merk'),dept:v('dept'),status:v('status'),tipe:v('tipe'),user:v('user'),gar:v('gar'),spare:v('spare'),foto:tmpFoto};if(priv())d.nom=+v('nom');
+if(no){Object.assign(assets.find(a=>a.no==no),d);log('Edit aset '+no,d.dept)}else{
+const w=d.nama.toUpperCase().split(/\s+/),code=w.length>1?w.map(x=>x[0]).join(''):w[0].slice(0,2);
+d.no=`${code}-${String(++seq).padStart(3,'0')}-${v('tgl').slice(0,4)}`;Object.assign(d,{plant:v('plant'),lok:v('lok'),nom:d.nom||0,hist:[]});assets.push(d);log('Tambah aset '+d.no,d.dept)}
+hide();go('aset')}
+function detail(no){const a=assets.find(x=>x.no==no),M=mts.filter(m=>m.no==no);
+show(`<h2>${a.nama} <span class="tag">${a.no}</span></h2>${a.foto?`<img src="${a.foto}" alt="Foto ${a.nama}" style="max-width:100%;max-height:220px;border-radius:6px;margin-bottom:8px">`:'<p style="color:var(--mut)">Belum ada foto. Klik Edit untuk upload.</p>'}<dl><dt>Merk</dt><dd>${a.merk}</dd><dt>Departemen</dt><dd>${a.dept} (PIC: ${PIC[a.dept]||'-'})</dd><dt>Plant</dt><dd>${a.plant}</dd><dt>Lokasi</dt><dd>${a.lok}</dd><dt>Status</dt><dd>${a.status}</dd><dt>User</dt><dd>${a.user||'Stok / available'}</dd><dt>Garansi</dt><dd>${a.gar||'Tidak ada / habis'}</dd><dt>Sparepart</dt><dd>${a.spare||'-'}</dd>${priv()?`<dt>Nominal</dt><dd>${rp(a.nom)}</dd>`:''}
+<dt>Barcode</dt><dd><svg id="bc"></svg></dd><dt>Maintenance</dt><dd>${M.map(m=>m.tgl+' '+m.ket+' ('+m.st+')').join('<br>')||'-'}</dd><dt>Perpindahan</dt><dd>${a.hist.join('<br>')||'-'}</dd></dl>
+${a.pend&&U.r=='admin'?`<p class="box">Menunggu persetujuan: ${a.pend}. <button class="btn y" onclick="approve('${no}')">Setujui</button> <button class="btn l" onclick="delete assets.find(x=>x.no=='${no}').pend;hide();go('aset')">Tolak</button></p>`:''}
+<p class="tools"><button class="btn" onclick="assetForm('${no}')">Edit</button><button class="btn" onclick="move('${no}')">Pindah lokasi</button><button class="btn" onclick="reqM('${no}')">Request maintenance</button><button class="btn" onclick="printLabel('${no}')">Cetak label</button><button class="btn" onclick="dlBarcode('${no}')">Download barcode</button><button class="btn l" onclick="ask('${no}','Hapus')">Hapus</button><button class="btn l" onclick="ask('${no}','Jual')">Jual aset</button><button class="btn l" onclick="hide()">Tutup</button></p>`);bc($('bc'),no)}
+function ask(no,t){const a=assets.find(x=>x.no==no);a.pend=t;log('Ajukan '+t+' '+no,a.dept);alert(t+' diajukan. Menunggu persetujuan Admin Sistem.');hide();go('aset')}
+function approve(no){const i=assets.findIndex(x=>x.no==no),a=assets[i];
+if(a.pend.startsWith('Pindah')){const[,p,d,l]=a.pend.split('|');a.hist.push(`${today()}: ${a.plant}/${a.dept} → ${p}/${d}`);if(p!=a.plant&&!a.asal)a.asal=a.plant;Object.assign(a,{plant:p,dept:d,lok:l})}else assets.splice(i,1);
+log('Setujui '+a.pend.split('|')[0]+' '+no,a.dept);delete a.pend;hide();go('aset')}
+function move(no){const a=assets.find(x=>x.no==no);show(`<h2>Pindah lokasi ${no}</h2><div class="f"><div><label>Plant tujuan</label><select id="mp">${opt(PLANTS,a.plant)}</select></div><div><label>Departemen tujuan</label><select id="md">${opt(Object.keys(PIC),a.dept)}</select></div><div><label>Lokasi baru</label><input id="ml"></div></div><p><button class="btn y" onclick="ask('${no}','Pindah|'+$('mp').value+'|'+$('md').value+'|'+$('ml').value)">Ajukan perpindahan</button> <button class="btn l" onclick="detail('${no}')">Kembali</button></p>`)}
+function reqM(no){show(`<h2>Request maintenance ${no}</h2><label>Pelaksana</label><select id="rp">${opt(['Elektrikal','IT','Bengkel','Fabrikasi','Lainnya'])}</select><label>Keluhan</label><textarea id="rk" rows="3"></textarea><p><button class="btn y" onclick="addM('${no}')">Kirim request</button> <button class="btn l" onclick="detail('${no}')">Kembali</button></p>`)}
+function addM(no){const a=assets.find(x=>x.no==no);mts.push({id:mts.length+1,no,pel:$('rp').value,ket:$('rk').value||'-',st:'Diajukan',tgl:today(),by:a.dept,tindakan:''});log('Request maintenance '+no,a.dept);hide();go('mt')}
+let tmpFoto='';
+function readFoto(inp){const f=inp.files[0];if(!f)return;if(f.size>3e6)return alert('Ukuran foto maksimal 3 MB.');const r=new FileReader();r.onload=()=>{tmpFoto=r.result;$('fprev').src=tmpFoto;$('fprev').style.display='block'};r.readAsDataURL(f)}
+function bc(el,no){if(window.JsBarcode)JsBarcode(el,no,{format:'CODE128',height:60,fontSize:16,margin:6});else el.outerHTML='<span>'+no+' (barcode butuh koneksi internet)</span>'}
+function dlBarcode(no){if(!window.JsBarcode)return alert('Barcode butuh koneksi internet.');const c=document.createElement('canvas');JsBarcode(c,no,{format:'CODE128',height:80,fontSize:18,margin:10});const l=document.createElement('a');l.href=c.toDataURL('image/png');l.download='barcode-'+no+'.png';document.body.appendChild(l);l.click();l.remove();log('Download barcode '+no)}
+function printLabel(no){const a=assets.find(x=>x.no==no),s=document.createElementNS('http://www.w3.org/2000/svg','svg');bc(s,no);const w=open('','_blank');if(!w)return alert('Izinkan pop-up untuk mencetak label.');w.document.write(`<body style="font-family:sans-serif;text-align:center;padding:20px"><div style="display:inline-block;border:2px solid #14213d;padding:12px;border-radius:8px"><h3 style="margin:0 0 6px">${a.nama}</h3>${s.outerHTML}<br><img src="https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=${encodeURIComponent(no)}" alt="QR ${no}"><p style="margin:4px 0">${a.plant} / ${a.dept}</p></div><script>setTimeout(()=>print(),800)<\/script>`)}
+function mtPg(){const isT=priv()||U.d.includes('IT dan Jaringan')||U.d.includes('Elektrikal')||U.d.includes('Bengkel'),M=mts.filter(m=>isT||U.d.includes(m.by));
+$('app').innerHTML=`<h2>Daftar maintenance</h2><p style="color:var(--mut)">Batas pengerjaan 3 hari. Buat request baru dari detail aset.</p><div class="tw"><table><thead><tr><th>No. Aset</th><th>Keluhan</th><th>Pelaksana</th><th>Tgl</th><th>Status</th><th>Aksi</th></tr></thead><tbody>${M.map(m=>{const od=Math.floor((new Date()-new Date(m.tgl))/864e5)-3;
+return `<tr><td>${m.no}</td><td>${m.ket}</td><td>${m.pel}</td><td>${m.tgl}</td><td><span class="tag">${m.st}</span>${m.st!='Selesai'&&od>0?` <span class="tag red">Overdue ${od} hari</span>`:''}</td><td>${isT&&m.st=='Diajukan'?`<button class="btn" onclick="setM(${m.id},'Diproses')">Proses</button> `:''}${isT&&m.st=='Diproses'?`<button class="btn y" onclick="setM(${m.id},'Selesai')">Selesai</button> `:''}<button class="btn l" onclick="pdf(${m.id})">PDF</button></td></tr>`}).join('')||'<tr><td colspan="6">Belum ada request.</td></tr>'}</tbody></table></div>`}
+function setM(id,s){const m=mts.find(x=>x.id==id);if(s=='Selesai'){m.tindakan=prompt('Tindakan perbaikan & sparepart:')||'-';m.selesai=today()}m.st=s;log('Maintenance '+m.no+' → '+s,m.by);go('mt')}
+function pdf(id){const m=mts.find(x=>x.id==id),w=open('','_blank');w.document.write(`<body style="font-family:sans-serif;padding:30px"><h2 style="border-bottom:4px solid #fcbf1e">Form Request Maintenance #${m.id}</h2><p>No. Aset: ${m.no}<br>Departemen: ${m.by}<br>Pelaksana: ${m.pel}<br>Tanggal: ${m.tgl}<br>Keluhan: ${m.ket}</p><h3>Jawaban tim maintenance</h3><p>Status: ${m.st}<br>Tindakan: ${m.tindakan||'-'}<br>Selesai: ${m.selesai||'-'}</p><script>onload=()=>print()<\/script>`)}
+function aktPg(){const L=logs.filter(l=>priv()||U.d.includes(l.dept)||l.by==U.n);
+$('app').innerHTML=`<div class="tools"><h2 style="margin:0;flex:1">Aktivitas</h2><input id="fa" placeholder="Filter tanggal, departemen, aktivitas" oninput="[...document.querySelectorAll('#ta tr')].forEach(r=>r.hidden=!r.textContent.toLowerCase().includes(this.value.toLowerCase()))"></div><div class="tw"><table><thead><tr><th>Waktu</th><th>Oleh</th><th>Departemen</th><th>Aktivitas</th></tr></thead><tbody id="ta">${L.map(l=>`<tr><td>${l.w}</td><td>${l.by}</td><td>${l.dept}</td><td>${l.t}</td></tr>`).join('')}</tbody></table></div>`}
+function show(h){$('mb').innerHTML=h;$('mod').style.display='flex'}function hide(){$('mod').style.display='none'}
+function start(){$('nav').innerHTML='';$('app').innerHTML=`<div class="box" id="login"><h2>Masuk</h2><label>Pengguna</label><select id="lu">${USERS.map((u,i)=>`<option value="${i}">${u.n}</option>`).join('')}</select><label>PIN</label><input type="password" id="lp" onkeydown="event.key=='Enter'&&login()"><p><button class="btn y" onclick="login()">Masuk</button></p><small style="color:var(--mut)">Demo PIN: Admin 1111, Top 2222, Wiji 3333, Edi 4444</small></div>`}
+start();
+</script></body></html>
